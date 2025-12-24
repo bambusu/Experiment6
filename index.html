@@ -1,0 +1,311 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>The Evolution</title>
+<style>
+body{margin:0;background:black;color:white;font-family:Arial}
+.hidden{display:none}
+.top{
+  position:fixed;top:10px;width:100%;
+  display:flex;justify-content:space-between;
+  padding:0 15px;font-size:14px
+}
+button{
+  background:#111;color:white;
+  border:1px solid #555;
+  padding:5px 9px;cursor:pointer
+}
+.panel{
+  position:fixed;top:70px;left:50%;
+  transform:translateX(-50%);
+  background:#111;padding:15px;
+  border:1px solid #555;min-width:260px
+}
+.close{float:right;cursor:pointer;color:#aaa}
+#game{text-align:center;margin-top:120px}
+#baby{font-size:64px}
+</style>
+</head>
+
+<body>
+
+<div class="top">
+  <div>
+    <button onclick="openSettings()">⚙</button>
+    <span id="ownerTag" class="hidden">OWNER ACCOUNT</span>
+    <button id="ownerUpBtn" class="hidden" onclick="openOwnerUpgrade()">UPGRADE</button>
+    <button id="ownerPlayBtn" class="hidden" onclick="ownerPlay()">PLAY AS PLAYER</button>
+    <button id="addAdminBtn" class="hidden" onclick="openAddAdmin()">ADD ADMIN</button>
+  </div>
+  <div>
+    <span>Discord Username of Owner: xlapergg97.</span>
+    <button onclick="openLogin()">LOG IN</button>
+    <button onclick="openAdmin()">ADMIN</button>
+    <button onclick="logout()">LOG OUT</button>
+    <button id="addBtn" class="hidden" onclick="openAddAccount()">ADD ACCOUNT</button>
+    <button id="delBtn" class="hidden" onclick="openDelete()">DELETE ACCOUNT</button>
+  </div>
+</div>
+
+<div id="game">
+  <h1 id="genderTitle">LOG IN</h1>
+  <div id="baby">👶</div>
+  <h2 id="percent">0%</h2>
+  <p id="dailyText"></p>
+  <button onclick="openUpgrade()">UPGRADE</button>
+  <button onclick="openRewards()">REWARDS</button>
+  <h1 id="rebirthText" class="hidden" onclick="rebirth()">REBIRTH</h1>
+</div>
+
+<div id="panel" class="panel hidden"></div>
+
+<script>
+const DAY = 5 * 60 * 1000; // 1 Day = 5 minutes
+let currentUser = localStorage.getItem("currentUser");
+let playAsPlayer = false;
+
+function save(u,d){localStorage[u]=JSON.stringify(d)}
+function load(u){return JSON.parse(localStorage[u])}
+
+function openPanel(html){
+ panel.innerHTML='<div class="close" onclick="closePanel()">✖</div>'+html;
+ panel.classList.remove("hidden");
+}
+function closePanel(){panel.classList.add("hidden")}
+
+function logout(){
+ playAsPlayer=false;
+ currentUser=null;
+ localStorage.removeItem("currentUser");
+ location.reload();
+}
+
+// LOGIN NORMAL
+function openLogin(){
+openPanel(`
+<h3>Log In</h3>
+Username:<br><input id="lu"><br>
+Password:<br><input id="lp" type="password"><br><br>
+<button onclick="login()">LOG IN</button>
+`);
+}
+function login(){
+ if(!localStorage[lu.value])return alert("No account");
+ let d=load(lu.value);
+ if(d.pass!==lp.value)return alert("Wrong password");
+ localStorage.setItem("currentUser",lu.value);
+ location.reload();
+}
+
+// ADMIN LOGIN (OWNER)
+function openAdmin(){
+openPanel(`
+<h3>Admin Login</h3>
+Username:<br><input id="au"><br>
+Password:<br><input id="ap" type="password"><br><br>
+<button onclick="adminLogin()">LOG IN</button>
+`);
+}
+function adminLogin(){
+ if(au.value==="Alberto_thau24K" && ap.value==="Taniagabi97"){
+   localStorage.setItem("currentUser","OWNER");
+   location.reload();
+ } else alert("Denied");
+}
+
+// ADD ACCOUNT (OWNER)
+function openAddAccount(){
+openPanel(`
+<h3>Create Account</h3>
+Username:<br><input id="cu"><br>
+Password:<br><input id="cp"><br><br>
+<button onclick="createAcc()">CREATE ACCOUNT</button>
+`);
+}
+function createAcc(){
+ save(cu.value,{
+  pass:cp.value,
+  gender:"Boy",
+  percent:0,
+  perDay:1,
+  last:Date.now(),
+  rebirth:0
+ });
+ alert("Account created");
+ closePanel();
+}
+
+// ADD ADMIN (Owner)
+function openAddAdmin(){
+openPanel(`
+<h3>Create Co-Owner</h3>
+Username:<br><input id="auu"><br>
+Password:<br><input id="aup"><br><br>
+<button onclick="createAdmin()">CREATE ADMIN</button>
+`);
+}
+function createAdmin(){
+ save(auu.value,{
+  pass:aup.value,
+  gender:"Boy",
+  percent:0,
+  perDay:1,
+  last:Date.now(),
+  rebirth:0,
+  coOwner:true
+ });
+ alert("Co-Owner created");
+ closePanel();
+}
+
+// DELETE ACCOUNT (OWNER/CoOwner)
+function openDelete(){
+openPanel(`
+<h3>Delete Account</h3>
+Username:<br><input id="du"><br>
+Password:<br><input id="dp" type="password"><br>
+<p>(Password of The Owner)</p>
+<button onclick="deleteAcc()">DELETE ACCOUNT</button>
+`);
+}
+function deleteAcc(){
+ if(dp.value!=="Taniagabi97")return alert("Wrong password");
+ localStorage.removeItem(du.value);
+ alert("Deleted");
+ closePanel();
+}
+
+// SETTINGS
+function openSettings(){
+ if(!currentUser||currentUser==="OWNER"&&!playAsPlayer)return;
+ openPanel(`
+<h3>Select Gender</h3>
+<button onclick="setGender('Boy')">Boy</button>
+<button onclick="setGender('Girl')">Girl</button>
+`);
+}
+function setGender(g){
+ let d=load(currentUser);
+ d.gender=g;
+ save(currentUser,d);
+ closePanel();
+ update();
+}
+
+// PLAYER UPGRADE
+function openUpgrade(){
+ if(!currentUser||currentUser==="OWNER"&&!playAsPlayer)return;
+ let d=load(currentUser);
+ openPanel(`<p>You make in 1 day ${d.perDay}% (1 Day = 5 minutes)</p>`);
+}
+
+// OWNER UPGRADE
+function openOwnerUpgrade(){
+openPanel(`
+<h3>Owner Upgrade</h3>
+Username:<br><input id="uu"><br>
+1 DAY = <input id="up" type="number"> (1 Day = 5 minutes)<br><br>
+<button onclick="applyUpgrade()">APPLY</button>
+`);
+}
+function applyUpgrade(){
+ let d=load(uu.value);
+ d.perDay=parseInt(up.value);
+ save(uu.value,d);
+ alert("Applied");
+ closePanel();
+}
+
+// REWARDS
+function openRewards(){
+openPanel(`
+<h3>Rewards</h3>
+<p>1 level = Added in The Discord server</p>
+<p>2 level = Promoted to New + 1 Robux</p>
+<p>3 level = Promoted to Staff</p>
+<p>4 level = Promoted to Manager + 3 Robux</p>
+<p>5 level = Promoted to CEO</p>
+<p>6 level = Promoted to CEO² + 4 Robux</p>
+<p>7 level = Promoted to BOSS</p>
+<p>8 level = Promoted to ProPlayer + 5 Robux</p>
+<p>9 level = Promoted to Legend + 6 Robux</p>
+<p>10 level = Promoted to Co-owner + 10 Robux</p>
+`);
+}
+
+// REBIRTH
+function rebirth(){
+ let d=load(currentUser);
+ if(d.rebirth>=10)return;
+ d.rebirth++;
+ d.percent=0;
+ save(currentUser,d);
+ update();
+}
+
+// OWNER PLAY
+function ownerPlay(){
+  if(currentUser==="OWNER"){
+    if(!localStorage["OWNER_PLAYER"]){
+      save("OWNER_PLAYER",{
+        pass:"ownerplay",
+        gender:"Boy",
+        percent:0,
+        perDay:1,
+        last:Date.now(),
+        rebirth:0
+      });
+    }
+    currentUser="OWNER_PLAYER";
+    playAsPlayer=true;
+    update();
+  }
+}
+
+// UPDATE GAME UI
+function update(){
+ if(!currentUser)return;
+ let d=load(currentUser);
+ let now=Date.now();
+ let days=Math.floor((now-d.last)/DAY);
+ if(days>0){
+  d.percent+=days*d.perDay;
+  d.last+=days*DAY;
+  if(d.percent>=100){
+   d.percent=100;
+   rebirthText.classList.remove("hidden");
+  }
+  save(currentUser,d);
+ }
+ genderTitle.innerText=d.gender;
+ percent.innerText=d.percent+"%";
+ dailyText.innerText="You make in 1 day "+d.perDay+"% (1 Day = 5 minutes)";
+ if(d.rebirth>=10)rebirthText.innerText="THANKS FOR PLAY!!!";
+}
+
+// SHOW TOOLS BASED ON ROLE
+window.onload=()=>{
+ if(currentUser==="OWNER"){
+  ownerTag.classList.remove("hidden");
+  addBtn.classList.remove("hidden");
+  delBtn.classList.remove("hidden");
+  ownerUpBtn.classList.remove("hidden");
+  ownerPlayBtn.classList.remove("hidden");
+  addAdminBtn.classList.remove("hidden");
+ }
+ if(currentUser){
+   let d=load(currentUser);
+   if(d.coOwner){
+     ownerTag.classList.remove("hidden");
+     delBtn.classList.remove("hidden");
+     ownerUpBtn.classList.remove("hidden");
+     ownerPlayBtn.classList.remove("hidden");
+     addAdminBtn.classList.add("hidden"); // co-owner nu vede Add Admin
+   }
+   update();
+ }
+};
+</script>
+</body>
+</html>
